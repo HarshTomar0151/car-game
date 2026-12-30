@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05040d"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Neon Surge">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="assets/icon-192.png"><link rel="apple-touch-icon" href="assets/icon-192.png">
+<title>NEON SURGE · 3D Arcade Racing</title>
+<meta name="claude:search" content="NEON SURGE is a realistic-looking 3D arcade combat racing game in the browser, in the style of power-up racers. Drive detailed sports cars against eleven rivals over a golden-hour mountain pass, a container port in daylight and a rain-soaked city at night. Carry three power-ups at once: homing shots, bolts, mines, shock fields, blasts, shields and repairs. Drift, slipstream, wreck rivals and win fans. Hold T to rewind time after a crash and drive on from there. Play alone, with two players on one computer in split screen, or online with friends using a room code. It has a garage, mini-map, rear-view mirror, chase, bonnet and full cockpit cameras with a working steering wheel and dash, lap timer and results.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<!-- ============ HUD ============ -->
+<div id="hud" class="hidden">
+  <div id="hudTL">
+    <div id="pos"><span id="posNum">6</span><sup id="posSuf">TH</sup><small id="posTot">/12</small></div>
+    <div id="lapBox">LAP <b id="lapNum">1</b><span>/<i id="lapTot">3</i></span></div>
+    <div id="fanBox">FANS <b id="fanNum">0</b></div>
+    <div id="feed"></div>
+  </div>
+  <div id="hudTC">
+    <div id="time">0:00.000</div>
+    <div id="best">BEST <b id="bestVal">--:--.---</b></div>
+  </div>
+  <div id="hudTR">
+    <canvas id="minimap" width="220" height="220"></canvas>
+    <div id="board"></div>
+  </div>
+  <div id="hudBL">
+    <div id="slots"><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
+    <div id="itemName"></div>
+    <div id="itemHint"><kbd>E</kbd> fire <kbd>F</kbd> fire back <kbd>Q</kbd> switch</div>
+  </div>
+  <div id="hudBR">
+    <div id="gauge">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <defs><linearGradient id="gGrad" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#19e6ff"/><stop offset=".6" stop-color="#8a5cff"/><stop offset="1" stop-color="#ff2bd6"/></linearGradient></defs>
+        <circle class="g-track" cx="100" cy="100" r="80" stroke-dasharray="377 503" transform="rotate(135 100 100)"/>
+        <circle id="gArc" class="g-arc" cx="100" cy="100" r="80" stroke-dasharray="0 503" transform="rotate(135 100 100)"/>
+      </svg>
+      <div id="kmhWrap"><div id="kmh">0</div><div id="kmhUnit">KM/H</div></div>
+    </div>
+    <div id="hpWrap"><div class="barLbl">CAR HEALTH</div><div id="hpBar"><i id="hpFill"></i></div></div>
+    <div id="nitroWrap"><div id="nitroLabel">NITRO <kbd>SPACE</kbd></div><div id="nitroBar"><i id="nitroFill"></i></div></div>
+  </div>
+  <div id="toast"></div>
+  <div id="wrong">WRONG WAY</div>
+  <div id="incoming">INCOMING<small>PRESS X FOR FLARE</small></div>
+  <div id="rw"><kbd>T</kbd><span>REWIND</span><i></i><i></i><i></i></div>
+  <div id="rwHint">HOLD <kbd>T</kbd> TO REWIND TIME</div>
+  <div id="rwOn"><b>◀◀ REWIND</b><div><i id="rwFill"></i></div><span id="rwSec">-0.0 S</span></div>
+  <div id="wait">WAITING FOR THE OTHER PLAYERS…</div>
+  <div id="tags"></div>
+  <div id="fps"></div>
+</div>
+<div id="hud2" class="hidden">
+  <div class="half" id="half1">
+    <div class="hPos"><b class="hNum">1</b><sup></sup><span>LAP <i class="hLap">1</i></span></div>
+    <div class="hWho">PLAYER 1</div>
+    <div class="hSlots"><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
+    <div class="hGauge"><b class="hKmh">0</b><span>KM/H</span><div class="hBar hp"><i></i></div><div class="hBar ni"><i></i></div></div>
+    <div class="hToast"></div><div class="hWrong">WRONG WAY</div>
+    <div class="hKeys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive <kbd>SPACE</kbd> nitro <kbd>E</kbd> fire <kbd>F</kbd> back <kbd>Q</kbd> switch</div>
+  </div>
+  <div class="half" id="half2">
+    <div class="hPos"><b class="hNum">1</b><sup></sup><span>LAP <i class="hLap">1</i></span></div>
+    <div class="hWho">PLAYER 2</div>
+    <div class="hSlots"><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
+    <div class="hGauge"><b class="hKmh">0</b><span>KM/H</span><div class="hBar hp"><i></i></div><div class="hBar ni"><i></i></div></div>
+    <div class="hToast"></div><div class="hWrong">WRONG WAY</div>
+    <div class="hKeys"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> drive <kbd>ENTER</kbd> nitro <kbd>RIGHT SHIFT</kbd> fire <kbd>/</kbd> back <kbd>.</kbd> switch</div>
+  </div>
+  <div id="midLine"></div><div id="midTime">0:00.000</div>
+  <canvas id="minimap2" width="220" height="220"></canvas>
+</div>
+<div id="countdown"></div>
+<div id="banner"></div>
+
+<!-- ============ TOUCH CONTROLS (phones and tablets) ============ -->
+<div id="touch" aria-hidden="true">
+  <div id="tpad"><i class="ta l">◀</i><i class="ta r">▶</i><b id="tknob"></b><span>STEER</span></div>
+  <button id="tNitro" data-hold="nitro"><b>NITRO</b></button>
+  <button id="tBrake" data-hold="brake"><b>BRAKE</b></button>
+  <button id="tGas" data-hold="gas"><b>GAS</b></button>
+  <button id="tFire" data-tap="fire"><b>FIRE</b></button>
+  <button id="tBack" data-tap="back"><b>BACK</b></button>
+  <button id="tFlare" data-tap="flare"><b>FLARE</b></button>
+  <button id="tSwitch" data-tap="switch"><b>⇄</b></button>
+  <button id="tRew" data-hold="rw"><b>⟲</b><small>REWIND</small></button>
+  <button id="tCam" data-tap="cam"><b>CAM</b></button>
+  <button id="tPause" data-tap="pause"><b>❚❚</b></button>
+</div>
+<div id="rotate"><div><div class="rotIcon">↻</div><b>TURN YOUR PHONE SIDEWAYS</b><span>NEON SURGE plays in landscape</span></div></div>
+
+<!-- ============ SCREENS ============ -->
+<div id="loading" class="screen show"><div class="ld"><div class="ldTitle">NEON SURGE</div><div class="ldBar"><i id="ldFill"></i></div><div id="ldText">BUILDING THE CITY…</div></div></div>
+
+<div id="menu" class="screen">
+  
+  <div class="menuBox">
+    <div class="eyebrow">ARCADE COMBAT RACING</div>
+    <h1 class="logo" data-text="NEON SURGE"><span>NEON</span> <span>SURGE</span></h1>
+    <div class="tag">Drift. Boost. Shock. Win.</div>
+    <div class="menuBtns">
+      <button class="btn big primary" id="bStart">START RACE</button>
+      <button class="btn big" id="bMulti">MULTIPLAYER</button>
+      <button class="btn big" id="bControls">CONTROLS</button>
+      <button class="btn big" id="bSettings">SETTINGS</button>
+    </div>
+    <div id="iosHint" class="hidden">IPHONE: TAP SHARE ▸ ADD TO HOME SCREEN FOR FULL SCREEN</div>
+  </div>
+  <div class="menuFoot">3 TRACKS · 5 CARS · 12-CAR GRID · 8 POWER-UPS · TIME REWIND · MULTIPLAYER</div>
+</div>
+
+<div id="garage" class="screen">
+  <div class="gTop"><button class="btn small" id="gBack">◀ BACK</button><div class="gTitle">GARAGE</div><div></div></div>
+  <div class="gLeft panel">
+    <div class="seg" id="segPick"></div>
+    <div class="lbl">SELECTED CAR</div>
+    <div class="carName" id="carName">VORTEX GT</div>
+    <div class="carType" id="carType">HYPERCAR</div>
+    <div class="stats" id="stats"></div>
+    <div class="lbl" style="margin-top:18px">PAINT</div>
+    <div class="swatches" id="swatches"></div>
+  </div>
+  <div class="gNav"><button class="btn round" id="gPrev" aria-label="Previous car">◀</button><div class="dots" id="gDots"></div><button class="btn round" id="gNext" aria-label="Next car">▶</button></div>
+  <div class="gRight panel">
+    <div class="lbl">TRACK</div>
+    <div class="tracks" id="trackCards"></div>
+    <div class="row"><div><div class="lbl">LAPS</div><div class="seg" id="segLaps"></div></div><div><div class="lbl">DIFFICULTY</div><div class="seg" id="segDiff"></div></div></div>
+    <button class="btn big primary go" id="gGo">START RACE ▶</button>
+  </div>
+</div>
+
+<div id="multi" class="screen">
+  <div class="card wide2">
+    <h2>MULTIPLAYER</h2>
+    <div class="mpGrid" id="mpGrid">
+      <section class="mpCard">
+        <h3>2 PLAYERS</h3><p class="mpSub">One computer, split screen</p>
+        <p>Player 1 drives with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, player 2 with the arrow keys. A gamepad works too.</p>
+        <button class="btn big primary" id="mSplit">PLAY SPLIT SCREEN</button>
+      </section>
+      <section class="mpCard">
+        <h3>ONLINE ROOM</h3><p class="mpSub">Up to 8 players, each on their own phone or computer</p>
+        <label class="fld"><span>YOUR NAME</span><input id="mNick" maxlength="12" autocomplete="off" spellcheck="false" placeholder="PLAYER"></label>
+        <button class="btn big primary" id="mCreate">CREATE ROOM</button>
+        <div class="joinRow"><input id="mCode" maxlength="4" autocomplete="off" spellcheck="false" placeholder="CODE" aria-label="Room code"><button class="btn big" id="mJoin">JOIN</button></div>
+      </section>
+    </div>
+    <p class="mpMsg" id="mMsg" role="status"></p>
+    <p class="hint" id="mHint">To race online: press CREATE ROOM, send the 4-letter code to your friends, and they open this same game link and press JOIN. Works from any home, on phones and computers.</p>
+    <button class="btn big" data-back>BACK</button>
+  </div>
+</div>
+
+<div id="lobby" class="screen">
+  <div class="gTop"><button class="btn small" id="lLeave">◀ LEAVE ROOM</button><div class="gTitle">ROOM <b id="lCode">----</b></div><button class="btn small" id="lCopy">COPY CODE</button></div>
+  <div class="gLeft panel"><div class="lbl">PLAYERS <span id="lCount"></span></div><div id="lList"></div><p class="hint" id="lHint"></p></div>
+  <div class="gNav"><button class="btn round" id="lPrev" aria-label="Previous car">◀</button><div class="lCar"><b id="lCar">VORTEX GT</b><div class="swatches" id="lSw"></div></div><button class="btn round" id="lNext" aria-label="Next car">▶</button></div>
+  <div class="gRight panel">
+    <div class="lbl">TRACK</div><div class="seg col" id="lTrack"></div>
+    <div class="row"><div><div class="lbl">LAPS</div><div class="seg" id="lLaps"></div></div><div><div class="lbl">COMPUTER DRIVERS</div><div class="seg" id="lDiff"></div></div></div>
+    <button class="btn big primary go" id="lGo">START RACE ▶</button>
+  </div>
+</div>
+
+<div id="controls" class="screen">
+  <div class="card">
+    <h2>CONTROLS</h2>
+    <div class="touchHelp">
+      <div><b>STEER</b><span>Touch the strip at bottom left. Left of the middle turns left, right of it turns right. Slide further out to turn harder.</span></div>
+      <div><b>GAS</b><span>The car accelerates by itself. Hold BRAKE to slow down or reverse. (Settings: AUTO GAS off gives you a GAS button.)</span></div>
+      <div><b>NITRO</b><span>Hold the big button on the right for a boost.</span></div>
+      <div><b>FIRE / BACK / ⇄</b><span>Fire your power-up ahead, fire it behind you, or switch to the next one.</span></div>
+      <div><b>⟲ REWIND</b><span>Crashed? Hold it to run time back up to 5 seconds. Solo races only.</span></div>
+      <div><b>CAM / ❚❚</b><span>Change the camera, or pause.</span></div>
+    </div>
+    <div class="keys">
+      <div><kbd>W</kbd><kbd>↑</kbd><span>Accelerate</span></div><div><kbd>S</kbd><kbd>↓</kbd><span>Brake / reverse</span></div>
+      <div><kbd>A</kbd><kbd>←</kbd><span>Steer left</span></div><div><kbd>D</kbd><kbd>→</kbd><span>Steer right</span></div>
+      <div><kbd>SPACE</kbd><span>Nitro boost</span></div><div><kbd>E</kbd><span>Fire power-up</span></div>
+      <div><kbd>F</kbd><span>Fire it backwards</span></div><div><kbd>Q</kbd><span>Switch power-up</span></div>
+      <div><kbd>ESC</kbd><span>Pause</span></div><div><kbd>C</kbd><span>Camera: chase, far, bonnet, inside the car</span></div>
+      <div><kbd>R</kbd><span>Reset to track</span></div><div><kbd>B</kbd><span>Look behind</span></div>
+      <div><kbd>T</kbd><span>Hold to rewind time</span></div>
+      <div><kbd>M</kbd><span>Mute sound</span></div>
+    </div>
+    <div class="tips"><p><b>Drift</b> — steer hard at speed, or tap brake while turning, to slide. Drifting charges your nitro.</p>
+      <p><b>Slipstream</b> — sit right behind a rival for extra speed and nitro.</p>
+      <p class="kb"><b>Rewind</b> — crashed or missed a corner? Hold <kbd>T</kbd> to run time back up to 5 seconds, then let go to drive on. You have 3, and each lap gives one back. Solo races only.</p>
+      <p class="kb"><b>Flare</b> — a missile locked on from behind? Press <kbd>X</kbd> (or tap FLARE) to burn it out of the air. Recharges in 9 seconds, no power-up needed.</p>
+      <p class="kb"><b>Player 2</b> — arrow keys drive, <kbd>ENTER</kbd> nitro, <kbd>RIGHT SHIFT</kbd> fire, <kbd>/</kbd> fire back, <kbd>.</kbd> switch. Gamepads work too: triggers drive, A nitro, X fire.</p>
+      <div id="itemList"></div></div>
+    <button class="btn big primary" data-back>BACK</button>
+  </div>
+</div>
+
+<div id="settings" class="screen">
+  <div class="card">
+    <h2>SETTINGS</h2>
+    <div class="setRow"><span>GRAPHICS</span><div class="seg" id="segQ"></div></div>
+    <div class="setRow"><span>CAMERA</span><div class="seg" id="segCam"></div></div>
+    <div class="setRow touchOnly"><span>AUTO GAS</span><div class="seg" id="segGas"></div></div>
+    <div class="setRow"><span>SOUND</span><div class="seg" id="segSnd"></div></div>
+    <div class="setRow"><span>FPS COUNTER</span><div class="seg" id="segFps"></div></div>
+    <p class="hint">AUTO measures your graphics card while loading, then adjusts resolution as you drive to hold 60 FPS.</p>
+    <p class="hint">Free fan-made game, not affiliated with any other racing game. Car meshes adapted from “Car Concept” by Eric Chadwick, Darmstadt Graphics Group (CC BY 4.0). Trees: EZ-Tree by Daniel Greenheck (MIT). Engine: Three.js (MIT).</p>
+    <button class="btn big primary" data-back>BACK</button>
+  </div>
+</div>
+
+<div id="pause" class="screen">
+  <div class="card narrow">
+    <h2 id="pTitle">PAUSED</h2>
+    <button class="btn big primary" id="pResume">RESUME</button>
+    <button class="btn big" id="pRestart">RESTART RACE</button>
+    <button class="btn big" id="pSettings">SETTINGS</button>
+    <button class="btn big" id="pQuit">QUIT TO MENU</button>
+  </div>
+</div>
+
+<div id="results" class="screen">
+  <div class="card wide">
+    <div class="eyebrow">RACE COMPLETE</div>
+    <h2 id="resTitle">1ST PLACE</h2>
+    <div id="resTable"></div>
+    <div class="resBtns">
+      <button class="btn big primary" id="rAgain">RACE AGAIN</button>
+      <button class="btn big" id="rGarage">GARAGE</button>
+      <button class="btn big" id="rMenu">MAIN MENU</button>
+    </div>
+  </div>
+</div>
+
+<noscript>This game needs JavaScript and WebGL.</noscript>
+<div id="nogl" class="screen"><div class="card narrow"><h2>WEBGL NEEDED</h2><p class="hint">Your browser couldn't start WebGL. Enable hardware acceleration or try another browser.</p></div></div>
+
+<script src="js/vendor/three.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
